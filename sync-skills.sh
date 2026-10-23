@@ -5,7 +5,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 apply=0
 if [[ ${1:-} == --apply ]]; then apply=1; shift; fi
 if [[ $# != 1 || -z $1 || $1 == -* ]]; then
-  printf 'Usage: bash %s [--apply] <realm-root>\n' "$0" >&2
+  printf 'Usage: bash %s [--apply] <target-skills-root>\n' "$0" >&2
   exit 2
 fi
 for command in git rsync tar; do
@@ -23,10 +23,10 @@ links=$(find "$source" -type l -print) || fail 'Cannot inspect source skills.'
 [[ -z $links ]] || fail 'Source skills contain symlinks.'
 [[ -n $(find "$source" -type f -name SKILL.md -print -quit) ]] || fail 'No source skills found.'
 
-realm=$(cd -- "$1" && pwd -P)
-[[ -d $realm/skills && ! -L $realm/skills ]] || fail 'Realm skills/ must be an existing directory, not a symlink.'
-target="$realm/skills/skill-issues"
-state="$realm/skills/.skill-issues-revision"
+[[ -d $1 && ! -L ${1%/} ]] || fail 'Target skills root must be an existing directory, not a symlink.'
+skills_root=$(cd -- "$1" && pwd -P)
+target="$skills_root/skill-issues"
+state="$skills_root/.skill-issues-revision"
 [[ $target != "$repo" && $target != "$repo/"* && $repo != "$target/"* ]] || fail 'Source repository and target must not overlap.'
 [[ ! -L $target && ( ! -e $target || -d $target ) ]] || fail 'Target namespace must be a real directory or absent.'
 [[ ! -L $state && ( ! -e $state || -f $state ) ]] || fail 'Invalid sync revision file.'
@@ -56,7 +56,7 @@ matches() {
 }
 # Existing copies must match the last install or an already-resolved source.
 if ! matches "$tmp/skills" && ! matches "$source"; then
-  fail 'Conflict: skills/skill-issues differs from both last sync and source. Resolve before syncing.'
+  fail "Conflict: $target differs from both last sync and source. Resolve before syncing."
 fi
 
 options=(-rltp --checksum --delete --itemize-changes)
@@ -68,7 +68,7 @@ printf 'Sync %s -> %s\n' "$source" "$target"
 rsync "${options[@]}" -- "$source/" "$target/"
 if [[ $apply == 1 ]]; then
   # Advance baseline only after rsync succeeds; commit it with installed skills.
-  state_tmp=$(mktemp "$realm/skills/.skill-issues-revision.XXXXXX")
+  state_tmp=$(mktemp "$skills_root/.skill-issues-revision.XXXXXX")
   printf '%s\n' "$revision" > "$state_tmp"
   mv -- "$state_tmp" "$state"
   state_tmp=

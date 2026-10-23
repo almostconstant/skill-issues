@@ -5,10 +5,10 @@ script=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/sync-skills.sh
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 repo="$tmp/source repo"
-realm="$tmp/target realm"
-target="$realm/skills/skill-issues"
-state="$realm/skills/.skill-issues-revision"
-mkdir -p "$repo/skills/group/nested/scripts" "$repo/skills/flat" "$realm/skills/matt" "$realm/skills/git"
+skills_root="$tmp/custom agent directory"
+target="$skills_root/skill-issues"
+state="$skills_root/.skill-issues-revision"
+mkdir -p "$repo/skills/group/nested/scripts" "$repo/skills/flat" "$skills_root/matt" "$skills_root/git"
 git init -q -b main "$repo"
 git -C "$repo" config user.name 'Sync Test'
 git -C "$repo" config user.email 'sync-test@example.invalid'
@@ -17,26 +17,27 @@ printf 'nested\n' > "$repo/skills/group/nested/SKILL.md"
 printf 'flat\n' > "$repo/skills/flat/SKILL.md"
 printf '#!/bin/sh\nexit 0\n' > "$repo/skills/group/nested/scripts/runner.sh"
 chmod +x "$repo/skills/group/nested/scripts/runner.sh"
-printf 'third party\n' > "$realm/skills/matt/sentinel"
-printf 'outside namespace\n' > "$realm/skills/git/sentinel"
+printf 'third party\n' > "$skills_root/matt/sentinel"
+printf 'outside namespace\n' > "$skills_root/git/sentinel"
 git -C "$repo" add .
 git -C "$repo" commit -qm 'Fixture'
-cp -a "$realm/skills/matt" "$tmp/matt"
-cp -a "$realm/skills/git" "$tmp/git"
-run() { bash "$repo/sync-skills.sh" "$@" "$realm"; }
+cp -a "$skills_root/matt" "$tmp/matt"
+cp -a "$skills_root/git" "$tmp/git"
+run() { bash "$repo/sync-skills.sh" "$@" "$skills_root"; }
 reject() {
   rm -rf -- "$tmp/before"
-  cp -a "$realm" "$tmp/before"
+  cp -a "$skills_root" "$tmp/before"
   if run --apply > "$tmp/error" 2>&1; then
     printf 'Expected sync refusal.\n' >&2; exit 1
   fi
   grep -Fq "$1" "$tmp/error"
-  diff -r "$tmp/before" "$realm"
+  diff -r "$tmp/before" "$skills_root"
 }
 
 # First preview writes nothing; first apply preserves nesting and executable bits.
 run > "$tmp/preview"
 [[ ! -e $target && ! -e $state ]]
+[[ ! -e $skills_root/skills ]]
 run --apply > "$tmp/apply"
 diff -r "$repo/skills" "$target"
 [[ -x $target/group/nested/scripts/runner.sh ]]
@@ -109,6 +110,6 @@ reject 'Conflict:'
 rm "$target/extra"
 run --apply > "$tmp/adopted"
 diff -r "$repo/skills" "$target"
-diff -r "$tmp/matt" "$realm/skills/matt"
-diff -r "$tmp/git" "$realm/skills/git"
+diff -r "$tmp/matt" "$skills_root/matt"
+diff -r "$tmp/git" "$skills_root/git"
 printf 'Sync tests passed: nesting, dry run, updates, moves, stale deletion, isolation, permissions, conflict resolution, adoption, clean-main and symlink guards.\n'
