@@ -18,34 +18,39 @@ and usage.
 
 Third-party skills imported into the source workspace are not included here.
 
-## Sync to a realm
+## Sync to a skills directory
 
 This repository is the source of truth for its skills. Edit skills here, merge
-to `main`, then sync from a clean `main` checkout. Do not edit installed realm
+to `main`, then sync from a clean `main` checkout. Do not edit installed
 copies; put changes back into this repository first.
 
-The sync mirrors `skills/` into the realm's `skills/skill-issues/` namespace.
-Nesting is preserved: `skills/group/example/` here becomes
-`skills/skill-issues/group/example/` in the realm. New skills need no script
+Pass the target skills root directly. No realm layout or Monarch environment
+variables are required. The sync mirrors this repository's `skills/` into
+`<target-skills-root>/skill-issues/`. Nesting is preserved:
+`skills/group/example/` here becomes
+`<target-skills-root>/skill-issues/group/example/`. New skills need no script
 changes. Install only one copy of each skill name; nesting does not rename it.
 
-Requires Bash, Git, rsync, tar, and standard Unix utilities. The target realm must
-already have a real `skills/` directory. Preview changes first:
+Requires Bash, Git, rsync, tar, and standard Unix utilities. The target skills
+root must already be a real directory. Preview changes first:
 
 ```sh
-bash sync-skills.sh /absolute/path/to/realm
-bash sync-skills.sh --apply /absolute/path/to/realm
+bash sync-skills.sh /absolute/path/to/agent-skills
+bash sync-skills.sh --apply /absolute/path/to/agent-skills
 ```
 
+For a Monarch realm, pass its skills directory, not its realm root:
+`bash sync-skills.sh "$MONARCH_REALM_ROOT/skills"`.
+
 The default is a dry run. `--apply` overwrites files and deletes stale files
-only inside `skills/skill-issues/`. Other directories, including `matt/`,
+only inside `<target-skills-root>/skill-issues/`. Other directories, including `matt/`,
 `marimo/`, and `marimo-pair/`, are left alone. Source and target namespace
 must contain no symlinks. Ignored or untracked files in the source checkout
 also block syncing.
 
 ### Conflict guard
 
-The realm's `skills/.skill-issues-revision` records the last installed source
+`<target-skills-root>/.skill-issues-revision` records the last installed source
 commit. Keep that commit available in source history. Before any write, the
 script checks the complete namespace against that commit. Local content or
 permission changes, additions, and deletions block syncing unless the namespace
@@ -58,8 +63,8 @@ repository and merging to `main`. The latter works once the complete installed
 namespace matches source. Retry the dry run after resolution. There is no force
 flag. Do not delete the revision file to bypass conflicts.
 
-The sync does not pull, push, or commit. Review the target realm's Git diff
-and commit the installed namespace and revision file together. Copies are
+The sync does not pull, push, or commit. Review the target changes. If the
+target is Git-managed, commit the installed namespace and revision file together. Copies are
 independent; rerun sync after source updates. Sync is not atomic: if rsync
 fails, the revision stays unchanged but installed files may be partly updated.
 Preserve and inspect those files, then restore the recorded installation or
