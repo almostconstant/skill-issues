@@ -6,7 +6,7 @@ entry point and any supporting files.
 | Skill | Purpose |
 | --- | --- |
 | [beads](skills/beads/SKILL.md) | Track realm and province tasks with Beads. Requires a Monarch realm environment and Beads. |
-| [design-knowledge](skills/design-knowledge/SKILL.md) | Keep design explanations in prose. Define precise rules inline or in one shared specification. Optional [StrictDoc queries](skills/design-knowledge/scripts/req) require `uv`. |
+| [design-knowledge](skills/design-knowledge/SKILL.md) | Keep design explanations in prose. Define precise rules inline or in one shared specification. Optional [StrictDoc template](skills/design-knowledge/templates/requirements.sdoc) and [query tool](skills/design-knowledge/scripts/req) (`uv`). |
 | [design-knowledge-review](skills/design-knowledge-review/SKILL.md) | Request an independent, read-only review of design records or a conversion. User-invoked only. Uses `subagents`. |
 | [git](skills/git/SKILL.md) | Select worktrees and manage Git safety and housekeeping. Uses `git-commit`. |
 | [git-commit](skills/git-commit/SKILL.md) | Make focused, scope-based commits. |
@@ -19,6 +19,20 @@ Keep each skill's supporting files together. Preserve sibling paths for
 See individual skills for prerequisites and usage.
 
 Third-party skills imported into the source workspace are not included here.
+
+## Optional StrictDoc specification
+
+For a new shared specification, copy `skills/design-knowledge/templates/requirements.sdoc`.
+It contains a grammar, not example rules. Group requirements by section.
+Use `SOURCE` for evidence and `DECISION` for the ID approving a Current revision.
+Draft requirements omit `DECISION`. Use `DependsOn` only for actual prerequisites.
+
+Run `skills/design-knowledge/scripts/req -f PATH` followed by a command, for example
+`overview`, `list --section 'Loans / Notices'`, `get LOAN-01 --source`, `search "due date"`,
+`trace D-7` or `validate`. The default path is `requirements.sdoc`.
+The tool summarizes identified records, not surrounding prose. It checks the
+template's conventions, not human approval or meaning. For other field layouts,
+use the project's tools.
 
 ## Sync to a skills directory
 
