@@ -1,0 +1,114 @@
+#!/usr/bin/env -S uv run --no-project --script
+"""Read one StrictDoc file. Use -f PATH before the command to select a file."""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def export(path):
+    if not path.is_file() or path.suffix != ".sdoc":
+        sys.exit(f"Expected a .sdoc file: {path}")
+    with TemporaryDirectory() as out:
+        result = subprocess.run(
+            ["uvx", "--from", "strictdoc==0.33.1", "strictdoc", "export",
+             str(path.resolve()), "--formats", "json", "--no-parallelization",
+             "--output-dir", out],
+            cwd=out, stdout=subprocess.PIPE, text=True,
+        )
+        if result.returncode:
+            sys.exit(result.stdout.strip() or "StrictDoc export failed.")
+        data = json.loads((Path(out) / "json/index.json").read_text(encoding="utf-8"))
+        return data["DOCUMENTS"][0]
+
+
+def records(node, path=()):
+    for child in node.get("NODES", []):
+        if child["_NODE_TYPE"] == "SECTION":
+            yield from records(child, (*path, child["TITLE"]))
+        else:
+            if child.get("UID"):
+                yield child["UID"], child | {"path": path}
+            if child.get("NODES"):
+                yield from records(child, path)
+
+
+def show(row, source):
+    print("  ".join(row[k] for k in ("UID", "TITLE", "STATUS") if row.get(k)))
+    if row.get("STATEMENT"):
+        print(row["STATEMENT"])
+    if source:
+        for key in ("SOURCE", "DECISION"):
+            if row.get(key):
+                print(f"{key}: {row[key]}")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("-f", type=Path, metavar="PATH", default="requirements.sdoc",
+                    help="input file (default: requirements.sdoc)")
+commands = parser.add_subparsers(dest="command", required=True)
+commands.add_parser("overview", help="count identified records by section")
+commands.add_parser("validate", help="check StrictDoc structure and decision fields, not approval")
+for name, help_text in [
+    ("list", "read records by section or type"),
+    ("get", "read one record"),
+    ("trace", "show direct record relations in both directions"),
+    ("search", "find text in IDs, titles, statements and sources"),
+]:
+    cmd = commands.add_parser(name, help=help_text)
+    cmd.add_argument("--source", action="store_true", help="show evidence and decision references")
+    if name in ("get", "trace"):
+        cmd.add_argument("id")
+    else:
+        cmd.add_argument("--section", help="section title, including descendants")
+        cmd.add_argument("--type", help="StrictDoc tag, e.g. REQUIREMENT")
+        if name == "search":
+            cmd.add_argument("text")
+
+args = parser.parse_args()
+doc = export(args.f)
+rows = dict(records(doc))
+if args.command == "validate":
+    for uid, row in rows.items():
+        status = row.get("STATUS")
+        if status in ("Current", "Resolved") and not row.get("DECISION", "").strip():
+            sys.exit(f"{uid}: {status} requires DECISION")
+        if status in ("Draft", "Open") and "DECISION" in row:
+            sys.exit(f"{uid}: omit DECISION for {status}")
+    print(f"OK: {len(rows)} identified records. Approval and meaning not checked.")
+elif args.command == "overview":
+    print(f'{doc["TITLE"]}: {len(rows)} identified records')
+    for path, count in Counter(r["path"] for r in rows.values()).items():
+        print(f'{count:4}  {" / ".join(path) or "(document root)"}')
+elif args.command in ("get", "trace"):
+    if args.id not in rows:
+        sys.exit(f"Unknown ID: {args.id}")
+    show(rows[args.id], args.source)
+    if args.command == "trace":
+        for uid, row in rows.items():
+            for link in row.get("RELATIONS", []):
+                if link["TYPE"] not in ("Parent", "Child"):
+                    continue
+                target = link["VALUE"]
+                if target in rows and args.id in (uid, target):
+                    print(uid, "--" + (link.get("ROLE") or link["TYPE"]) + "-->", target)
+else:
+    found = False
+    for row in rows.values():
+        if args.section and not any(s.casefold() == args.section.casefold() for s in row["path"]):
+            continue
+        if args.type and args.type.casefold() != row["_NODE_TYPE"].casefold():
+            continue
+        if args.command == "search" and not any(
+            args.text.casefold() in (row.get(key) or "").casefold()
+            for key in ("UID", "TITLE", "STATEMENT", "SOURCE")
+        ):
+            continue
+        show(row, args.source)
+        found = True
+    if not found:
+        sys.exit("No matching records.")
