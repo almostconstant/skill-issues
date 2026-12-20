@@ -27,7 +27,7 @@ TITLE: Notices
 [REQUIREMENT]
 UID: MSG-01
 STATUS: Draft
-SOURCE: Proposal 2
+SOURCE: Proposal 2; prior decision D-8
 TITLE: Reminder
 STATEMENT: The library must send the reader a reminder two days before the due date.
 RELATIONS:
@@ -70,6 +70,9 @@ if "$req" list --type question >log 2>&1; then exit 1; fi
 grep -F 'No matching records' log
 "$req" trace D-7 | grep -F 'LOAN-01 --DECISION--> D-7'
 "$req" search D-7 | grep -F LOAN-01
+"$req" search D-8 --source | grep -F 'prior decision D-8'
+if "$req" trace D-8 >log 2>&1; then exit 1; fi
+grep -F 'search D-8 --source' log
 for id in LOAN-01 MSG-01; do
     "$req" trace "$id" | grep -F 'MSG-01 --DependsOn--> LOAN-01'
 done
@@ -87,6 +90,21 @@ awk '{sub(/STATUS: Current/, "STATUS: Draft"); print}' requirements.sdoc >invali
 reject 'omit DECISION'
 awk '{sub(/VALUE: LOAN-01/, "VALUE: MISSING"); print}' requirements.sdoc >invalid.sdoc
 reject MISSING
+
+awk '/^TITLE: Loans$/{print "UID: SEC-01"} {sub(/VALUE: LOAN-01/, "VALUE: SEC-01"); print}' requirements.sdoc >invalid.sdoc
+reject 'MSG-01: DependsOn must target a REQUIREMENT, got SEC-01'
+if "$req" -f invalid.sdoc trace MSG-01 >log 2>&1; then exit 1; fi
+grep -F 'DependsOn must target a REQUIREMENT' log
+awk '{sub(/^DECISION: D-7$/, "DECISION: [LINK: LOAN-01]"); print}' requirements.sdoc >invalid.sdoc
+reject 'LOAN-01: invalid decision target LOAN-01'
+
+awk '{sub(/^TITLE: Notices$/, "TITLE: Email / SMS"); print}' requirements.sdoc >channels.sdoc
+"$req" -f channels.sdoc list --section 'Email / SMS' | grep -F MSG-01
+"$req" -f channels.sdoc list --section 'Loans / Email / SMS' | grep -F MSG-01
+for title in Email 'Loans / Email'; do
+    if "$req" -f channels.sdoc list --section "$title" >log 2>&1; then exit 1; fi
+    grep -F 'No matching records' log
+done
 
 # No special grammar: StrictDoc permits prose and an unidentified requirement.
 cat >invalid.sdoc <<'SDOC'
@@ -118,6 +136,7 @@ awk '
 }
 {sub(/^DECISION: D-7$/, "DECISION: [LINK: D-7]"); print}
 ' requirements.sdoc >linked.sdoc
+"$req" -f linked.sdoc validate
 for id in LOAN-01 D-7; do
     "$req" -f linked.sdoc trace "$id" | grep -F 'LOAN-01 --DECISION--> D-7'
 done

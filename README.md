@@ -30,9 +30,11 @@ Draft requirements omit `DECISION`. Use `DependsOn` only for actual prerequisite
 Run `skills/design-knowledge/scripts/req -f PATH` followed by a command, for example
 `overview`, `list --section 'Loans / Notices'`, `get LOAN-01 --source`, `search "due date"`,
 `trace D-7` or `validate`. The default path is `requirements.sdoc`.
+`trace` follows direct relations and `DECISION` fields in either direction.
+Use `search D-7 --source` to also find prior decisions cited in `SOURCE`.
 The tool summarizes identified records, not surrounding prose. It checks the
-template's conventions, not human approval or meaning. For other field layouts,
-use the project's tools.
+template's conventions and internal relation and decision targets, not human
+approval or meaning. For other field layouts, use the project's tools.
 
 ## Sync to a skills directory
 

@@ -50,15 +50,33 @@ def section(path):
     return " / ".join(path) or "(document root)"
 
 
+def matches_section(path, topic):
+    if not path:
+        return section(path) == topic
+    return any(title.casefold() == topic or section(path[:i]).casefold() == topic
+               for i, title in enumerate(path, 1))
+
+
 def edges(rows):
     for uid, row in rows.items():
         for link in row.get("RELATIONS", []):
-            if link["TYPE"] in ("Parent", "Child") and link["VALUE"] in rows:
-                yield uid, link.get("ROLE") or link["TYPE"], link["VALUE"]
+            if link["TYPE"] not in ("Parent", "Child"):
+                continue
+            target = link["VALUE"]
+            role = link.get("ROLE") or link["TYPE"]
+            if role == "DependsOn" and rows.get(target, {}).get("_NODE_TYPE") != "REQUIREMENT":
+                sys.exit(f"{uid}: DependsOn must target a REQUIREMENT, got {target}")
+            if target not in rows:
+                sys.exit(f"{uid}: unsupported {role} target {target}")
+            yield uid, role, target
         decision = row.get("DECISION", "").strip()
         if decision:
-            if decision.startswith("[LINK:") and decision.endswith("]"):
+            linked = decision.startswith("[LINK:") and decision.endswith("]")
+            if linked:
                 decision = decision[6:-1].strip()
+            kind = rows.get(decision, {}).get("_NODE_TYPE")
+            if (linked or kind) and kind != "DECISION":
+                sys.exit(f"{uid}: invalid decision target {decision}")
             yield uid, "DECISION", decision
 
 
@@ -78,14 +96,16 @@ parser.add_argument("-f", type=Path, metavar="PATH", default="requirements.sdoc"
                     help="input file (default: requirements.sdoc)")
 commands = parser.add_subparsers(dest="command", required=True)
 commands.add_parser("overview", help="count identified records by section")
-commands.add_parser("validate", help="check StrictDoc structure and decision fields, not approval")
+commands.add_parser("validate", help="check structure, link targets and decision fields, not approval")
 for name, help_text in [
     ("list", "read records by section or type"),
     ("get", "read one record"),
-    ("trace", "show direct relations and decision references in both directions"),
+    ("trace", "follow direct relations and DECISION fields in both directions"),
     ("search", "find text in IDs, titles, statements, sources and decisions"),
 ]:
-    cmd = commands.add_parser(name, help=help_text)
+    cmd = commands.add_parser(name, help=help_text, description=help_text)
+    if name == "trace":
+        cmd.epilog = "For prior decisions cited in SOURCE, use search ID --source."
     cmd.add_argument("--source", action="store_true", help="show evidence and decision references")
     if name in ("get", "trace"):
         cmd.add_argument("id")
@@ -98,6 +118,8 @@ for name, help_text in [
 args = parser.parse_args()
 doc = export(args.f)
 rows = dict(records(doc))
+if args.command in ("validate", "trace"):
+    links = list(edges(rows))
 if args.command == "validate":
     for uid, row in rows.items():
         if row["_NODE_TYPE"] == "REQUIREMENT":
@@ -119,20 +141,20 @@ elif args.command in ("get", "trace"):
     if found:
         show(rows[args.id], args.source)
     if args.command == "trace":
-        for uid, role, target in edges(rows):
+        for uid, role, target in links:
             if args.id in (uid, target):
                 print(uid, f"--{role}-->", target)
                 found = True
     if not found:
+        if args.command == "trace":
+            sys.exit(f"No trace for {args.id}. For citations, try search {args.id} --source.")
         sys.exit(f"Unknown ID: {args.id}")
 else:
     found = False
     topic = (args.section or "").casefold()
     for row in rows.values():
-        path = section(row["path"]).casefold()
-        if topic and topic not in path.split(" / "):
-            if path != topic and not path.startswith(topic + " / "):
-                continue
+        if topic and not matches_section(row["path"], topic):
+            continue
         if args.type and args.type.casefold() != row["_NODE_TYPE"].casefold():
             continue
         if args.command == "search" and not any(
