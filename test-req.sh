@@ -1,40 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-req="$(cd "$(dirname "$0")" && pwd)/skills/design-knowledge/scripts/req"
+skill="$(cd "$(dirname "$0")" && pwd)/skills/design-knowledge"
+req="$skill/scripts/req"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 
-cat > requirements.sdoc <<'SDOC'
-[DOCUMENT]
-TITLE: Lending
-
-[GRAMMAR]
-ELEMENTS:
-- TAG: REQUIREMENT
-  FIELDS:
-  - TITLE: UID
-    TYPE: String
-    REQUIRED: True
-  - TITLE: STATUS
-    TYPE: SingleChoice(Draft, Current)
-    REQUIRED: True
-  - TITLE: DECISION
-    TYPE: String
-    REQUIRED: False
-  - TITLE: SOURCE
-    TYPE: String
-    REQUIRED: True
-  - TITLE: TITLE
-    TYPE: String
-    REQUIRED: True
-  - TITLE: STATEMENT
-    TYPE: String
-    REQUIRED: True
-  RELATIONS:
-  - TYPE: Parent
-    ROLE: DependsOn
-    REVERSE_ROLE: Required by
+cp "$skill/templates/requirements.sdoc" .
+"$req" validate
+cat >> requirements.sdoc <<'SDOC'
 
 [[SECTION]]
 TITLE: Loans
@@ -64,14 +38,38 @@ RELATIONS:
 [[/SECTION]]
 
 [[/SECTION]]
+
+[[SECTION]]
+TITLE: Holds
+
+[[SECTION]]
+TITLE: Notices
+
+[REQUIREMENT]
+UID: HOLD-01
+STATUS: Draft
+SOURCE: Proposal 3
+TITLE: Expiring hold
+STATEMENT: The library must send the reader a reminder one day before a hold expires.
+
+[[/SECTION]]
+
+[[/SECTION]]
 SDOC
 
 "$req" validate
 "$req" overview | grep -F 'Loans / Notices'
 "$req" get LOAN-01 --source | grep -F 'DECISION: D-7'
-"$req" list --type requirement --section loans | grep -F 'MSG-01'
-result=$("$req" search 'PROPOSAL' --section notices)
-[[ $result == MSG-01* && $result != *LOAN-01* && $result != *SOURCE:* ]]
+result=$("$req" list --type requirement --section loans)
+[[ $result == *MSG-01* && $result != *HOLD-01* ]]
+result=$("$req" list --section Notices)
+[[ $result == *'Loans / Notices'* && $result == *'Holds / Notices'* ]]
+result=$("$req" search 'PROPOSAL' --section 'Loans / Notices')
+[[ $result == MSG-01* && $result != *HOLD-01* && $result != *SOURCE:* ]]
+if "$req" list --type question >log 2>&1; then exit 1; fi
+grep -F 'No matching records' log
+"$req" trace D-7 | grep -F 'LOAN-01 --DECISION--> D-7'
+"$req" search D-7 | grep -F LOAN-01
 for id in LOAN-01 MSG-01; do
     "$req" trace "$id" | grep -F 'MSG-01 --DependsOn--> LOAN-01'
 done
@@ -89,3 +87,37 @@ awk '{sub(/STATUS: Current/, "STATUS: Draft"); print}' requirements.sdoc >invali
 reject 'omit DECISION'
 awk '{sub(/VALUE: LOAN-01/, "VALUE: MISSING"); print}' requirements.sdoc >invalid.sdoc
 reject MISSING
+
+# No special grammar: StrictDoc permits prose and an unidentified requirement.
+cat >invalid.sdoc <<'SDOC'
+[DOCUMENT]
+TITLE: Lending
+
+[TEXT]
+STATEMENT: Introductory prose.
+
+[REQUIREMENT]
+TITLE: Loan limit
+STATEMENT: The library must limit each reader to ten loans.
+SDOC
+reject 'Loan limit: missing UID'
+awk '/^\[REQUIREMENT\]/{print; print "UID: LOAN-01"; next} 1' invalid.sdoc >with-id.sdoc
+mv with-id.sdoc invalid.sdoc
+reject 'missing template fields SOURCE, STATUS'
+awk '{gsub(/SOURCE/, "SCOPE"); print}' requirements.sdoc >invalid.sdoc
+reject 'unsupported fields SCOPE'
+
+# A compatible project can also link to a decision in the same file.
+awk '
+/^- TAG: REQUIREMENT/ {
+    print "- TAG: DECISION\n  FIELDS:\n  - TITLE: UID\n    TYPE: String\n    REQUIRED: True"
+}
+/^TITLE: Loans$/ {
+    print $0 "\n\n[DECISION]\nUID: D-7"
+    next
+}
+{sub(/^DECISION: D-7$/, "DECISION: [LINK: D-7]"); print}
+' requirements.sdoc >linked.sdoc
+for id in LOAN-01 D-7; do
+    "$req" -f linked.sdoc trace "$id" | grep -F 'LOAN-01 --DECISION--> D-7'
+done
