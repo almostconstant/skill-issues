@@ -6,7 +6,7 @@ entry point and any supporting files.
 | Skill | Purpose |
 | --- | --- |
 | [beads](skills/beads/SKILL.md) | Track realm and province tasks with Beads. Requires a Monarch realm environment and Beads. |
-| [design-knowledge](skills/design-knowledge/SKILL.md) | Capture and link definitions, questions, decisions, requirements and examples from conversations and documents. |
+| [design-knowledge](skills/design-knowledge/SKILL.md) | Keep design explanations in prose. Define precise rules inline or in one shared specification. Optional [StrictDoc queries](skills/design-knowledge/scripts/req) require `uv`. |
 | [design-knowledge-review](skills/design-knowledge-review/SKILL.md) | Request an independent, read-only review of design records or a conversion. User-invoked only. Uses `subagents`. |
 | [git](skills/git/SKILL.md) | Select worktrees and manage Git safety and housekeeping. Uses `git-commit`. |
 | [git-commit](skills/git-commit/SKILL.md) | Make focused, scope-based commits. |
@@ -83,6 +83,9 @@ Run the offline tests:
 bash test-sync-skills.sh
 bash skills/subagents/scripts/test-run.sh
 ```
+
+For the optional requirements tool, run `bash test-req.sh`. It uses
+`uv` to run StrictDoc 0.33.1 and may download it on first use.
 
 ## License
 

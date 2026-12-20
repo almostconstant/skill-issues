@@ -1,7 +1,9 @@
 # Document conversion
 
-Convert one topic across sources. Map each claim to an ID, open question
-or reason for exclusion. Reuse IDs for equivalent claims.
+Select one topic across sources. Leave explanatory prose in place.
+For each in-scope rule, identify its ID, an open question or a reason
+for exclusion. Reuse IDs for equivalent rules. Derive reverse lookups from
+source citations. Report gaps and conflicts, not a second inventory.
 
 Check for omissions and invented duties. Show conflicts with a distinguishing case.
 New transcriptions are **Draft**, even for **Resolved** questions.
