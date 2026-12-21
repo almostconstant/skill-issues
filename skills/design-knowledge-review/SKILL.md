@@ -7,7 +7,11 @@ disable-model-invocation: true
 # Design knowledge review
 
 Default to pending design changes, including new files. Ask if scope or baseline is unclear.
-Use `subagents`: one fresh reviewer for a focused question, otherwise two in parallel:
+Use the environment’s bounded delegation route: one fresh reviewer for a focused
+question, otherwise two in parallel. If independent delegation is unavailable,
+report that instead of presenting your own review as independent.
+
+Review passes:
 
 - **Meaning:** Check consistency, terms, missing cases and [conversion fidelity](../design-knowledge/conversion.md).
 - **Conformance:** Check [records and wording](../design-knowledge/SKILL.md), links and approvals.

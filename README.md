@@ -7,12 +7,11 @@ entry point and any supporting files.
 | --- | --- |
 | [beads](skills/beads/SKILL.md) | Track realm and province tasks with Beads. Requires a Monarch realm environment and Beads. |
 | [design-knowledge](skills/design-knowledge/SKILL.md) | Keep design explanations in prose. Define precise rules inline or in one shared specification. Optional [StrictDoc template](skills/design-knowledge/templates/requirements.sdoc) and [query tool](skills/design-knowledge/scripts/req) (`uv`). |
-| [design-knowledge-review](skills/design-knowledge-review/SKILL.md) | Request an independent, read-only review of design records or a conversion. User-invoked only. Uses `subagents`. |
+| [design-knowledge-review](skills/design-knowledge-review/SKILL.md) | Request an independent, read-only review of design records or a conversion. User-invoked only. Requires an independent worker. |
 | [git](skills/git/SKILL.md) | Select worktrees and manage Git safety and housekeeping. Uses `git-commit`. |
 | [git-commit](skills/git-commit/SKILL.md) | Make focused, scope-based commits. |
 | [pi-durable](skills/pi-durable/SKILL.md) | Look up the public API of `@earendil-works/pi-durable`. See its version record before use. |
 | [python](skills/python/SKILL.md) | Follow project Python conventions, defaulting to uv. |
-| [subagents](skills/subagents/SKILL.md) | Delegate work to Pi subagents with persistent sessions. Includes a Bash runner and tests. |
 
 Keep each skill's supporting files together. Preserve sibling paths for
 `git` and `git-commit`, and for `design-knowledge` and `design-knowledge-review`.
@@ -97,7 +96,6 @@ Run the offline tests:
 
 ```sh
 bash test-sync-skills.sh
-bash skills/subagents/scripts/test-run.sh
 ```
 
 For the optional requirements tool, run `bash test-req.sh`. It uses
