@@ -1,14 +1,46 @@
 ---
 name: subagents
-description: Delegate substantial independent work to Pi subagents. Use when delegation saves time or isolates difficult work.
+description: Delegate bounded work to Pi subagents and collect the result in the current session. Use Rex for visible, interactive delegation or the headless runner for automation.
 ---
 
 # Subagents
 
-Keep persistent sessions for inspection and resumption. Use a fresh private run
-folder outside repositories; do not use `--no-session` by default.
+Use a Pi subagent when delegation saves time or isolates difficult work and you
+will collect the result in this session. For a durable agent, use the `palatine`
+skill instead. A Rex pane or a saved Pi session is not a Palatine assignment.
 
-Use [scripts/run.sh](scripts/run.sh) to launch one agent. Resolve the script
+Give each subagent a scope, an expected output, and “Do not spawn subagents.”
+Use read-only tasks or separate worktrees for parallel work. A read-only brief
+is not a sandbox: restrict tools or use an isolated environment if required.
+Verify results against evidence, not just the final answer. For understanding
+tests, give a natural task without routing hints and keep scoring criteria
+with the evaluator.
+
+## Visible delegation with Rex
+
+When working in Rex, prefer a new pane for work the user should be able to watch,
+steer, or take over. Read the `rex` skill, confirm the target session and pane,
+and keep the user's focus unless they ask to switch. Start Pi directly with the
+brief as one argument; do not put secrets in command arguments. For example,
+with a confirmed session ID and an absolute working directory:
+
+```sh
+rex run -s "$session_id" -c "$work_dir" --label Review --focus=false --json -- \
+  pi --model "$model" --thinking "$effort" "$brief"
+```
+
+Save the returned block ID and report it for handoff. Inspect the result with
+`rex capture` and use `rex block call -b "$block_id" process` to check process
+state. Interactive Pi can finish its answer while the process stays open; check
+the answer, not the process exit. Leave the pane available if the user will take
+it over. If Rex is unavailable and the user asked for a visible pane, report the
+blocker before switching to a headless run.
+
+## Headless delegation
+
+Use [scripts/run.sh](scripts/run.sh) when no shared pane is needed. It keeps a
+private run folder outside repositories and a Pi session for inspection and
+resumption. Resolve the script
 relative to this skill directory, then run it from the task's working directory.
 The runner requires Bash, Pi CLI (`pi`), standard Unix utilities (`date`, `find`,
 `mktemp`), and util-linux `setsid` on `PATH`. Pi needs credentials for the selected
@@ -38,13 +70,7 @@ Verify a session was written and inspect errors before claiming success. Resume
 with `pi --session <session.jsonl>`; optionally export with
 `pi --export <session.jsonl> <review.html>`. Keep logs private; review before sharing.
 
-Give each task its scope, expected output, and “Do not spawn subagents.” Verify
-results against tool traces, not just the final answer. For understanding tests,
-give a natural task without routing hints; keep scoring criteria evaluator-only.
-Parallelize only read-only tasks or edits to non-overlapping files. Read-only
-prompts are not a sandbox: restrict tools or use an isolated environment.
-
-## Parallel agents with codemode
+## Parallel headless agents with codemode
 
 Resolve the runner's absolute path before using this example. Each promise
 launches one agent from the current working directory. Use independent tasks:
